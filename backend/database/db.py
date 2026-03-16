@@ -59,10 +59,16 @@ def init_db():
             target_domain TEXT,
             classification TEXT,
             status TEXT DEFAULT 'PENDING',
+            query_text TEXT,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             expires_at TIMESTAMP
         )
     """)
+    
+    try:
+        cursor.execute("ALTER TABLE access_requests ADD COLUMN query_text TEXT")
+    except sqlite3.OperationalError:
+        pass # Column already exists
 
     # ================= DEFAULT USERS =================
     default_users = [

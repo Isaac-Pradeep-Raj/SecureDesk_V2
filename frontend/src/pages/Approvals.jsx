@@ -30,6 +30,17 @@ function Approvals() {
     }, []);
 
     const handleApprove = async (id) => {
+        const durationStr = window.prompt("Enter access duration in minutes (default is 1 minute):", "1");
+        if (durationStr === null) {
+            // User cancelled the prompt
+            return;
+        }
+        const duration = parseInt(durationStr, 10);
+        if (isNaN(duration) || duration <= 0) {
+            alert("Invalid duration. Please enter a valid number of minutes.");
+            return;
+        }
+
         try {
             const token = localStorage.getItem("token");
             const res = await fetch("http://localhost:5000/api/access/approve", {
@@ -38,10 +49,10 @@ function Approvals() {
                     "Content-Type": "application/json",
                     Authorization: `Bearer ${token}`
                 },
-                body: JSON.stringify({ request_id: id })
+                body: JSON.stringify({ request_id: id, duration })
             });
             if (res.ok) {
-                alert("Request approved for 1 minute.");
+                alert(`Request approved for ${duration} minute(s).`);
                 fetchRequests(); // Refresh the list
             } else {
                 const data = await res.json();
@@ -49,6 +60,32 @@ function Approvals() {
             }
         } catch (err) {
             alert("Error approving request: " + err.message);
+        }
+    };
+
+    const handleReject = async (id) => {
+        const confirmReject = window.confirm("Are you sure you want to ignore this request?");
+        if (!confirmReject) return;
+
+        try {
+            const token = localStorage.getItem("token");
+            const res = await fetch("http://localhost:5000/api/access/reject", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${token}`
+                },
+                body: JSON.stringify({ request_id: id })
+            });
+            if (res.ok) {
+                alert("Request ignored.");
+                fetchRequests(); // Refresh the list
+            } else {
+                const data = await res.json();
+                alert(data.msg || "Failed to ignore request.");
+            }
+        } catch (err) {
+            alert("Error ignoring request: " + err.message);
         }
     };
 
@@ -67,14 +104,28 @@ function Approvals() {
                             <div>
                                 <p className="text-lg font-semibold text-gray-800">Department: <span className="text-blue-600">{req.requester_role}</span></p>
                                 <p className="text-sm text-gray-600">Asking for: {req.classification} access to {req.target_domain}</p>
-                                <p className="text-xs text-gray-400 mt-1">Requested at: {req.created_at}</p>
+                                {req.query_text && (
+                                    <div className="mt-2 p-2 bg-yellow-50 border border-yellow-200 rounded">
+                                        <p className="text-xs font-semibold text-yellow-800">Requested Information Context:</p>
+                                        <p className="text-sm italic text-gray-700">"{req.query_text}"</p>
+                                    </div>
+                                )}
+                                <p className="text-xs text-gray-400 mt-2">Requested at: {req.created_at}</p>
                             </div>
-                            <button
-                                onClick={() => handleApprove(req.id)}
-                                className="bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-4 rounded transition-colors"
-                            >
-                                Grant Permission
-                            </button>
+                            <div className="flex flex-col gap-2">
+                                <button
+                                    onClick={() => handleApprove(req.id)}
+                                    className="bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-4 rounded transition-colors"
+                                >
+                                    Grant Permission
+                                </button>
+                                <button
+                                    onClick={() => handleReject(req.id)}
+                                    className="bg-gray-400 hover:bg-gray-500 text-white font-semibold py-1 px-4 rounded transition-colors text-sm border hover:border-transparent opacity-80"
+                                >
+                                    Ignore
+                                </button>
+                            </div>
                         </div>
                     ))}
                 </div>

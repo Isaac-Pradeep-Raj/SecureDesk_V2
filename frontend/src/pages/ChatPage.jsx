@@ -43,6 +43,7 @@ function ChatPage({ department }) {
         classification: data.classification,
         escalation: data.escalation,
         domain: data.domain,
+        originalQuery: userMessage.text,
       };
 
       setMessages((prev) => [...prev, aiMessage]);
@@ -59,7 +60,7 @@ function ChatPage({ department }) {
     setLoading(false);
   };
 
-  const handleAskAccess = async (classification, targetDomain) => {
+  const handleAskAccess = async (classification, targetDomain, originalQuery) => {
     try {
       const token = localStorage.getItem("token");
       const res = await fetch("http://localhost:5000/api/access/request", {
@@ -68,7 +69,7 @@ function ChatPage({ department }) {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`
         },
-        body: JSON.stringify({ domain: targetDomain, classification })
+        body: JSON.stringify({ domain: targetDomain, classification, query: originalQuery })
       });
       const data = await res.json();
       if (res.ok) {
@@ -125,7 +126,7 @@ function ChatPage({ department }) {
 
                 {msg.classification && msg.classification !== "PUBLIC" && msg.classification !== "INTERNAL" && (
                   <button
-                    onClick={() => handleAskAccess(msg.classification, msg.domain)}
+                    onClick={() => handleAskAccess(msg.classification, msg.domain, msg.originalQuery)}
                     className="w-full bg-red-600 hover:bg-red-700 text-white font-medium py-1.5 px-3 rounded transition-colors mt-2"
                   >
                     Ask Access

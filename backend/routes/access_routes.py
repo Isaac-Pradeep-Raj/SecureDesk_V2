@@ -11,6 +11,7 @@ def request_access():
     data = request.json
     target_domain = data.get("domain")
     classification = data.get("classification")
+    query_text = data.get("query", "")
     
     claims = get_jwt()
     requester_role = claims.get("role")
@@ -37,9 +38,9 @@ def request_access():
         return jsonify({"msg": "Access request already pending"}), 400
 
     cursor.execute("""
-        INSERT INTO access_requests (requester_role, target_domain, classification, status)
-        VALUES (?, ?, ?, 'PENDING')
-    """, (requester_role, target_domain, classification))
+        INSERT INTO access_requests (requester_role, target_domain, classification, status, query_text)
+        VALUES (?, ?, ?, 'PENDING', ?)
+    """, (requester_role, target_domain, classification, query_text))
     
     conn.commit()
     conn.close()
@@ -60,14 +61,14 @@ def get_requests():
         # But we'll specifically look for CONFIDENTIAL or requests targeted to SuperAdmin.
         # Actually any request for CONFIDENTIAL goes to SuperAdmin.
         reqs = cursor.execute("""
-            SELECT id, requester_role, target_domain, classification, status, created_at, expires_at
+            SELECT id, requester_role, target_domain, classification, status, query_text, created_at, expires_at
             FROM access_requests
             WHERE status='PENDING' AND classification='CONFIDENTIAL'
         """).fetchall()
     else:
         # Department owners see RESTRICTED requests targeted to their domain
         reqs = cursor.execute("""
-            SELECT id, requester_role, target_domain, classification, status, created_at, expires_at
+            SELECT id, requester_role, target_domain, classification, status, query_text, created_at, expires_at
             FROM access_requests
             WHERE status='PENDING' AND target_domain=? AND classification='RESTRICTED'
         """, (user_role,)).fetchall()
@@ -79,6 +80,50 @@ def get_requests():
 @access_bp.route("/approve", methods=["POST"])
 @jwt_required()
 def approve_request():
+    data = request.json
+    req_id = data.get("request_id")
+    duration_minutes = data.get("duration", 1)
+    
+    claims = get_jwt()
+    user_role = claims.get("role")
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    req = cursor.execute("SELECT * FROM access_requests WHERE id=?", (req_id,)).fetchone()
+    if not req:
+        conn.close()
+        return jsonify({"msg": "Request not found"}), 404
+    
+    # Verify auth
+    if req["classification"] == "CONFIDENTIAL" and user_role != "SuperAdmin":
+        conn.close()
+        return jsonify({"msg": "Unauthorized"}), 403
+    elif req["classification"] == "RESTRICTED" and req["target_domain"] != user_role:
+        conn.close()
+        return jsonify({"msg": "Unauthorized"}), 403
+
+    # Approve and set expiration
+    try:
+        duration_minutes = int(duration_minutes)
+    except (ValueError, TypeError):
+        duration_minutes = 1
+
+    expires_at = (datetime.utcnow() + timedelta(minutes=duration_minutes)).strftime('%Y-%m-%d %H:%M:%S')
+    cursor.execute("""
+        UPDATE access_requests
+        SET status='APPROVED', expires_at=?
+        WHERE id=?
+    """, (expires_at, req_id))
+
+    conn.commit()
+    conn.close()
+
+    return jsonify({"msg": f"Request approved for {duration_minutes} minute(s)."}), 200
+
+@access_bp.route("/reject", methods=["POST"])
+@jwt_required()
+def reject_request():
     data = request.json
     req_id = data.get("request_id")
     
@@ -101,15 +146,14 @@ def approve_request():
         conn.close()
         return jsonify({"msg": "Unauthorized"}), 403
 
-    # Approve and set expiration 1 minute from now
-    expires_at = (datetime.utcnow() + timedelta(minutes=1)).strftime('%Y-%m-%d %H:%M:%S')
+    # Reject
     cursor.execute("""
         UPDATE access_requests
-        SET status='APPROVED', expires_at=?
+        SET status='REJECTED'
         WHERE id=?
-    """, (expires_at, req_id))
+    """, (req_id,))
 
     conn.commit()
     conn.close()
 
-    return jsonify({"msg": "Request approved for 1 minute."}), 200
+    return jsonify({"msg": "Request rejected."}), 200
