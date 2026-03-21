@@ -15,6 +15,14 @@ index = faiss.IndexFlatL2(dimension)
 chunk_store = []
 
 
+def clear_index():
+    global index, chunk_store
+    index.reset()
+    chunk_store.clear()
+    print("[VectorService] FAISS index cleared.")
+
+
+
 def add_chunks_to_index(chunks_data):
     if not chunks_data:
         return
@@ -35,7 +43,7 @@ def add_chunks_to_index(chunks_data):
     print(f"[VectorService] Chunk store size: {len(chunk_store)}")
 
 
-def search_chunks(query, top_k=5, threshold=1.5):
+def search_chunks(query, top_k=5, threshold=1.2):
 
     # If index is empty, return no results
     if index.ntotal == 0:

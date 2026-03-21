@@ -39,6 +39,16 @@ def init_db():
         )
     """)
 
+    try:
+        cursor.execute("ALTER TABLE documents ADD COLUMN expires_at TIMESTAMP")
+    except sqlite3.OperationalError:
+        pass
+
+    try:
+        cursor.execute("ALTER TABLE documents ADD COLUMN status TEXT DEFAULT 'ACTIVE'")
+    except sqlite3.OperationalError:
+        pass
+
     # ================= DOCUMENT CHUNKS TABLE =================
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS document_chunks (
@@ -69,6 +79,31 @@ def init_db():
         cursor.execute("ALTER TABLE access_requests ADD COLUMN query_text TEXT")
     except sqlite3.OperationalError:
         pass # Column already exists
+
+    # ================= NOTIFICATIONS TABLE =================
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS notifications (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            target_role TEXT,
+            message TEXT,
+            type TEXT,
+            is_read INTEGER DEFAULT 0,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+    # ================= ESCALATIONS TABLE =================
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS escalations (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            query_text TEXT,
+            user_role TEXT,
+            target_domain TEXT,
+            status TEXT DEFAULT 'OPEN',
+            response_text TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
 
     # ================= DEFAULT USERS =================
     default_users = [

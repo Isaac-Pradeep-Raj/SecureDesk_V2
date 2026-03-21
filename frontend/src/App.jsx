@@ -4,6 +4,8 @@ import ChatPage from "./pages/ChatPage";
 import LoginPage from "./pages/LoginPage";
 import UploadPage from "./pages/UploadPage";
 import Approvals from "./pages/Approvals";
+import AdminDocumentPanel from "./pages/AdminDocumentPanel";
+import EscalationsPanel from "./pages/EscalationsPanel";
 
 function App() {
   const [role, setRole] = useState(
@@ -56,6 +58,10 @@ function App() {
       {page === "upload" && isAdmin && <UploadPage />}
 
       {page === "approvals" && <Approvals />}
+      
+      {page === "admin_docs" && isAdmin && <AdminDocumentPanel />}
+      
+      {page === "escalations" && <EscalationsPanel />}
     </MainLayout>
   );
 }

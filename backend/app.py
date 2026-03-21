@@ -8,7 +8,10 @@ from routes.document_routes import doc_bp
 from routes.auth_routes import auth_bp
 from routes.chat_routes import chat_bp
 from routes.access_routes import access_bp
+from routes.notifications_routes import notifications_bp
+from routes.escalation_routes import escalation_bp
 from services.vector_loader import load_chunks_into_vector_db
+from services.expiry_scheduler import start_scheduler
 
 
 def create_app():
@@ -22,6 +25,11 @@ def create_app():
     app.register_blueprint(chat_bp, url_prefix="/api/chat")
     app.register_blueprint(doc_bp, url_prefix="/api/docs")
     app.register_blueprint(access_bp, url_prefix="/api/access")
+    app.register_blueprint(notifications_bp, url_prefix="/api/notifications")
+    app.register_blueprint(escalation_bp, url_prefix="/api/escalations")
+    
+    # Start background scheduler for document expiry
+    start_scheduler()
 
     @app.route("/")
     def home():

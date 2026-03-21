@@ -54,10 +54,24 @@ function Sidebar({ role, setDepartment, setPage }) {
         <ul className="space-y-3 border-t border-gray-700 pt-4">
           <li
             onClick={() => setPage("approvals")}
-            className="p-2 rounded bg-blue-600 hover:bg-blue-700 cursor-pointer text-center font-semibold"
+            className="p-2 rounded bg-blue-600 hover:bg-blue-700 cursor-pointer text-center font-semibold mb-2"
           >
             Approvals
           </li>
+          <li
+            onClick={() => setPage("escalations")}
+            className="p-2 rounded bg-purple-600 hover:bg-purple-700 cursor-pointer text-center font-semibold mb-2"
+          >
+            Escalations
+          </li>
+          {role === "SuperAdmin" && (
+            <li
+              onClick={() => setPage("admin_docs")}
+              className="p-2 rounded bg-green-600 hover:bg-green-700 cursor-pointer text-center font-semibold"
+            >
+              Document Control
+            </li>
+          )}
         </ul>
       </div>
     </div>

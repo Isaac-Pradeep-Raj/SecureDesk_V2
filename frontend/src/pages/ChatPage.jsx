@@ -1,9 +1,18 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 function ChatPage({ department }) {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    const handleAccess = (e) => {
+      const notif = e.detail;
+      setMessages(prev => [...prev, { sender: "system", text: notif.message }]);
+    };
+    window.addEventListener("AccessGranted", handleAccess);
+    return () => window.removeEventListener("AccessGranted", handleAccess);
+  }, []);
 
   const sendMessage = async () => {
     if (!input.trim()) return;
@@ -60,6 +69,31 @@ function ChatPage({ department }) {
     setLoading(false);
   };
 
+  const handleFeedback = async (query, solved, targetDomain, index) => {
+    try {
+      const token = localStorage.getItem("token");
+      const res = await fetch("http://localhost:5000/api/chat/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ query, solved, domain: targetDomain })
+      });
+      const data = await res.json();
+      
+      setMessages(prev => {
+         const arr = [...prev];
+         arr[index] = { ...arr[index], feedbackGiven: true };
+         return arr;
+      });
+
+      if (!solved) {
+        setMessages(prev => [...prev, {
+           sender: "system",
+           text: `Your query has been escalated to Live Support (Ticket #${data.escalation_id}). A representative will review and reply shortly.`
+        }]);
+      }
+    } catch(err) { console.error(err); }
+  };
+
   const handleAskAccess = async (classification, targetDomain, originalQuery) => {
     try {
       const token = localStorage.getItem("token");
@@ -99,6 +133,8 @@ function ChatPage({ department }) {
             key={index}
             className={`p-3 rounded max-w-lg ${msg.sender === "user"
                 ? "bg-blue-500 text-white ml-auto"
+                : msg.sender === "system"
+                ? "bg-yellow-100 text-yellow-800 border border-yellow-300 mx-auto text-center"
                 : "bg-gray-200 text-gray-800"
               }`}
           >
@@ -129,10 +165,19 @@ function ChatPage({ department }) {
                     onClick={() => handleAskAccess(msg.classification, msg.domain, msg.originalQuery)}
                     className="w-full bg-red-600 hover:bg-red-700 text-white font-medium py-1.5 px-3 rounded transition-colors mt-2"
                   >
-                    Ask Access
+                    Request Access
                   </button>
                 )}
               </div>
+            )}
+
+            {/* Feedback Buttons */}
+            {msg.sender === "ai" && !msg.feedbackGiven && msg.text !== "Server connection error." && msg.text !== "No response available." && (
+               <div className="mt-3 flex items-center gap-2 border-t pt-2 border-gray-300">
+                  <span className="text-xs text-gray-600">Did this answer your query?</span>
+                  <button onClick={() => handleFeedback(msg.originalQuery, true, msg.domain, index)} className="bg-green-100 hover:bg-green-200 text-green-800 text-xs px-2 py-1 rounded">Yes</button>
+                  <button onClick={() => handleFeedback(msg.originalQuery, false, msg.domain, index)} className="bg-red-100 hover:bg-red-200 text-red-800 text-xs px-2 py-1 rounded">No</button>
+               </div>
             )}
           </div>
         ))}

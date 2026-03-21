@@ -11,6 +11,7 @@ def load_chunks_into_vector_db():
         SELECT c.chunk_text, d.classification, d.domain 
         FROM document_chunks c
         JOIN documents d ON c.document_id = d.id
+        WHERE d.status = 'ACTIVE'
         """
     ).fetchall()
 

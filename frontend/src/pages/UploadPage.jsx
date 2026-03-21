@@ -4,6 +4,8 @@ function UploadPage() {
   const [file, setFile] = useState(null);
   const [domain, setDomain] = useState("HR");
   const [classification, setClassification] = useState("PUBLIC");
+  const [retentionMode, setRetentionMode] = useState("Permanent");
+  const [expiryDate, setExpiryDate] = useState("");
   const [message, setMessage] = useState("");
 
   const uploadFile = async () => {
@@ -24,6 +26,12 @@ function UploadPage() {
     formData.append("file", file);
     formData.append("domain", domain);
     formData.append("classification", classification);
+    formData.append("retention_mode", retentionMode);
+    
+    if (retentionMode === "Temporary" && expiryDate) {
+      const formattedDate = expiryDate.replace("T", " ") + ":00";
+      formData.append("expiry_date", formattedDate);
+    }
 
     try {
       const res = await fetch("http://localhost:5000/api/docs/upload", {
@@ -81,6 +89,30 @@ function UploadPage() {
         <option>RESTRICTED</option>
         <option>CONFIDENTIAL</option>
       </select>
+
+      <div className="mb-3">
+        <label className="block text-sm font-medium mb-1">Retention Mode</label>
+        <select
+          value={retentionMode}
+          onChange={(e) => setRetentionMode(e.target.value)}
+          className="border p-2 w-full"
+        >
+          <option>Permanent</option>
+          <option>Temporary</option>
+        </select>
+      </div>
+
+      {retentionMode === "Temporary" && (
+        <div className="mb-3">
+          <label className="block text-sm font-medium mb-1">Expiry Date & Time</label>
+          <input
+            type="datetime-local"
+            value={expiryDate}
+            onChange={(e) => setExpiryDate(e.target.value)}
+            className="border p-2 w-full"
+          />
+        </div>
+      )}
 
       {message && (
         <p className="text-sm text-gray-700 mb-3">{message}</p>

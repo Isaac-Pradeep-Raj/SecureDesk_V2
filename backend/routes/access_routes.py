@@ -116,6 +116,12 @@ def approve_request():
         WHERE id=?
     """, (expires_at, req_id))
 
+    # Notify requester
+    cursor.execute("""
+        INSERT INTO notifications (target_role, message, type)
+        VALUES (?, ?, 'ACCESS_GRANTED')
+    """, (req["requester_role"], f"Your access request for {req['target_domain']} {req['classification']} has been approved. Please retry your query."))
+
     conn.commit()
     conn.close()
 
